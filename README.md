@@ -12,7 +12,9 @@ I also want to demonstrate that I can design and build a multi-tier microservice
 
 ## Project status
 
-Away Days is in initial setup. The application and local setup instructions are still to come.
+Away Days is in initial setup. The first deployment milestone is running PostgreSQL and Keycloak under Docker Compose on macOS and Linux.
+
+The planned tooling takes one installation directory, for example `/var/data/away-days`. The operator creates that directory. On first install, the tool creates `config/` for settings, `secrets/` for credentials, and `postgres/` for the database files. Uninstall will preserve the directory so the operator can reinstall using the same data and credentials. This README will include the verified commands when the tooling ships.
 
 ## License
 
