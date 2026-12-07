@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: ${AD_POSTGRES_IMAGE:?}
+    user: "${AD_UID:?}:${AD_GID:?}"
+    environment:
+      PGDATA: /var/lib/postgresql/data/cluster
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - type: bind
+        source: ${AD_ROOT:?}/postgres
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
+    secrets: [postgres_password]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  provision-db:
+    profiles: [setup]
+    image: ${AD_POSTGRES_IMAGE:?}
+    user: "${AD_UID:?}:${AD_GID:?}"
+    entrypoint: ["/bin/bash", "/opt/away-days/provision-db.sh"]
+    volumes:
+      - type: bind
+        source: ${AD_CONTAINER_DIR:?}/provision-db.sh
+        target: /opt/away-days/provision-db.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [postgres_password, keycloak_db_password]
+
+  keycloak:
+    image: ${AD_KEYCLOAK_IMAGE:?}
+    user: "${AD_UID:?}:0"
+    entrypoint: ["/bin/bash", "/opt/away-days/keycloak.sh"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_HOSTNAME: http://${AD_HOST:?}:${AD_PORT:?}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: ${AD_PORT:?}
+      KC_HEALTH_ENABLED: "true"
+      KC_TRANSACTION_XA_ENABLED: "false"
+      KC_BOOTSTRAP_ADMIN_CLIENT_ID: away-days-bootstrap
+    networks:
+      default:
+        aliases: ["${AD_HOST:?}"]
+    ports:
+      - "127.0.0.1:${AD_PORT:?}:${AD_PORT:?}"
+    volumes:
+      - type: bind
+        source: ${AD_CONTAINER_DIR:?}/keycloak.sh
+        target: /opt/away-days/keycloak.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets: [keycloak_db_password, bootstrap_client_secret]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; read -r status <&3; [[ $$status == *' 200 '* ]]"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+
+secrets:
+  postgres_password:
+    file: ${AD_ROOT:?}/secrets/postgres-password
+  keycloak_db_password:
+    file: ${AD_ROOT:?}/secrets/keycloak-db-password
+  bootstrap_client_secret:
+    file: ${AD_ROOT:?}/secrets/bootstrap-client-secret
