@@ -20,6 +20,9 @@ class Docker:
         self.env = {
             **os.environ,
             "AD_ROOT": str(root),
+            "AD_SOURCE": str(CONTAINER_DIR.parent.parent),
+            "AD_UI_PORT": "4200",
+            "AD_ADMIN_USERNAME": "Administrator",
             "AD_CONTAINER_DIR": str(CONTAINER_DIR),
             "AD_POSTGRES_IMAGE": POSTGRES_IMAGE,
             "AD_KEYCLOAK_IMAGE": KEYCLOAK_IMAGE,
@@ -84,6 +87,12 @@ class Docker:
             )
             if owner != str(self.root):
                 raise RuntimeError(f"Project {self.project} already belongs to another installation.")
+
+    def previous_management_containers(self, running_only=False):
+        return self.output(
+            "docker", "ps", "-q" if running_only else "-aq", "--filter", self.project_filter,
+            "--filter", "label=com.docker.compose.service=user-management",
+        ).splitlines()
 
     def show_project(self, context):
         print(f"Docker context: {context}\nCompose project: {self.project}\nContainers:", flush=True)

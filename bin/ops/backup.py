@@ -46,9 +46,15 @@ def stream_archive(root, recipient, output, lock_fd):
             raise
 
 
-def restart_services(docker, running):
+def restart_services(docker, running, previous_management):
     failures = []
-    for service in ("postgres", "keycloak"):
+    for service in ("postgres", "keycloak", "user-management-service", "admin-ui"):
+        if service == "user-management-service" and previous_management:
+            try:
+                docker.run("docker", "start", *previous_management, check=True)
+            except (OSError, subprocess.CalledProcessError) as error:
+                print(f"Could not restart previous User Management container after backup: {error}", file=sys.stderr)
+                failures.append(service)
         if service in running:
             try:
                 docker.compose("up", "-d", "--wait", "--wait-timeout", "240", service)
@@ -61,13 +67,16 @@ def restart_services(docker, running):
 def backup(docker, destination, recipient):
     destination = validate_destination(docker.root, destination, recipient)
     running = docker.compose("ps", "--status", "running", "--services", capture=True).splitlines()
+    previous_management = docker.previous_management_containers(running_only=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".away-days-backup.") as output:
         try:
-            docker.compose("stop", "-t", "90", "keycloak", "postgres")
+            if previous_management:
+                docker.run("docker", "stop", *previous_management, check=True)
+            docker.compose("stop", "-t", "90", "admin-ui", "user-management-service", "keycloak", "postgres")
             stream_archive(docker.root, recipient, output, docker.lock_fd)
             os.link(output.name, destination)
             print(f"Encrypted backup: {destination}")
         finally:
             failed = sys.exc_info()[0] is not None
-            if restart_services(docker, running) and not failed:
+            if restart_services(docker, running, previous_management) and not failed:
                 raise RuntimeError("The archive was created, but service recovery failed.")

@@ -12,6 +12,7 @@
 
 # Package Files #
 *.jar
+!/gradle/wrapper/gradle-wrapper.jar
 *.war
 *.nar
 *.ear
@@ -25,3 +26,8 @@ replay_pid*
 *.code-workspace
 .env
 __pycache__/
+
+# Gradle
+.gradle/
+/build/
+/modules/*/build/

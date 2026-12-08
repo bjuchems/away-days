@@ -15,13 +15,14 @@ from .lifecycle import run
 USAGE = """Usage: away-days COMMAND /absolute/installation-directory [arguments]
 
   install    [settings-file]          Install or resume this release
+  provision                           Run OAuth client and administrator provisioning
   start                               Start an installed release
   stop                                Stop services and retain all data
   uninstall                           Confirm removal of containers and network
   backup     ARCHIVE AGE-RECIPIENT    Create an encrypted cold backup
   migrate                             Check the upgrade path for this release"""
 
-COMMANDS = {"install", "start", "stop", "uninstall", "backup", "migrate"}
+COMMANDS = {"install", "start", "stop", "uninstall", "backup", "migrate", "provision"}
 
 
 def validate_arguments(command, arguments):

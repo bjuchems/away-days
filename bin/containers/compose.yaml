@@ -31,7 +31,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    secrets: [postgres_password, keycloak_db_password]
+    secrets: [postgres_password, keycloak_db_password, user_db_password]
 
   keycloak:
     image: ${AD_KEYCLOAK_IMAGE:?}
@@ -54,6 +54,18 @@ services:
       - "127.0.0.1:${AD_PORT:?}:${AD_PORT:?}"
     volumes:
       - type: bind
+        source: ${AD_CONTAINER_DIR:?}/keycloak-theme
+        target: /opt/keycloak/themes/away-days
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AD_ROOT:?}/config/password-blacklists
+        target: /opt/keycloak/data/password-blacklists
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ${AD_CONTAINER_DIR:?}/keycloak.sh
         target: /opt/away-days/keycloak.sh
         read_only: true
@@ -69,6 +81,57 @@ services:
       timeout: 3s
       retries: 60
 
+  general-data-service:
+    profiles: [setup]
+    build:
+      context: ${AD_SOURCE:?}
+      dockerfile: modules/general-data-service/Dockerfile
+    user: "${AD_UID:?}:${AD_GID:?}"
+    environment:
+      KEYCLOAK_URL: http://${AD_HOST:?}:${AD_PORT:?}
+      ADMIN_ORIGIN: http://localhost:${AD_UI_PORT:?}
+      ADMIN_USERNAME: ${AD_ADMIN_USERNAME:?}
+      PASSWORD_PREVENT_REUSE: "${AD_PASSWORD_PREVENT_REUSE:-true}"
+      PASSWORD_BLOCKLIST_ENABLED: "${AD_PASSWORD_BLOCKLIST_ENABLED:-false}"
+      MANAGEMENT_URL: http://user-management-service:8080
+    secrets: [setup_client_secret, general_data_client_secret, identity_client_secret]
+    volumes:
+      - type: bind
+        source: ${AD_ROOT:?}/secrets/administrator
+        target: /run/administrator
+        bind:
+          create_host_path: false
+
+  user-management-service:
+    build:
+      context: ${AD_SOURCE:?}
+      dockerfile: modules/user-management-service/Dockerfile
+    user: "${AD_UID:?}:${AD_GID:?}"
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/user_management?options=-c%20lock_timeout=5s
+      KEYCLOAK_URL: http://${AD_HOST:?}:${AD_PORT:?}
+    networks:
+      default:
+        aliases: [user-management]
+    secrets: [user_db_password, identity_client_secret]
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080; printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3; read -r status <&3; [[ $$status == *' 200 '* ]]"]
+      interval: 3s
+      timeout: 3s
+      retries: 45
+
+  admin-ui:
+    build: ${AD_SOURCE:?}/modules/admin-ui
+    ports:
+      - "127.0.0.1:${AD_UI_PORT:?}:4200"
+    environment:
+      KEYCLOAK_URL: http://${AD_HOST:?}:${AD_PORT:?}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4200/config.json').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
 secrets:
   postgres_password:
     file: ${AD_ROOT:?}/secrets/postgres-password
@@ -76,3 +139,11 @@ secrets:
     file: ${AD_ROOT:?}/secrets/keycloak-db-password
   bootstrap_client_secret:
     file: ${AD_ROOT:?}/secrets/bootstrap-client-secret
+  user_db_password:
+    file: ${AD_ROOT:?}/secrets/user-db-password
+  identity_client_secret:
+    file: ${AD_ROOT:?}/secrets/identity-client-secret
+  setup_client_secret:
+    file: ${AD_ROOT:?}/secrets/setup-client-secret
+  general_data_client_secret:
+    file: ${AD_ROOT:?}/secrets/general-data-client-secret

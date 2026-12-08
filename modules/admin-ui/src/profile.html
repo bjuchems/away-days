@@ -1,0 +1,31 @@
+<header>
+  <div class="brand">Away Days <span>{{ text().admin }}</span></div>
+  <div class="actions">
+    <button class="link" type="button" [attr.lang]="language.alternative().code" (click)="language.switchLanguage()">{{ language.alternative().name }}</button>
+    @if (signedIn()) {
+      <button class="link" type="button" (click)="signOut()">{{ text().signOut }}</button>
+    }
+  </div>
+</header>
+<main><h1>{{ text().account }}</h1>
+@if (account()) {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <fieldset><legend>{{ text().profile }}</legend><div class="fields">
+      <label>{{ text().username }}<input formControlName="username" required maxlength="255" autocomplete="username"></label>
+      <label>{{ text().email }}<input type="email" formControlName="email" maxlength="255" autocomplete="email"></label>
+      <label>{{ text().firstName }}<input formControlName="firstName" maxlength="255" autocomplete="given-name"></label>
+      <label>{{ text().lastName }}<input formControlName="lastName" maxlength="255" autocomplete="family-name"></label>
+      <label class="wide">{{ text().jobTitle }}<input formControlName="jobTitle" maxlength="255" autocomplete="organization-title"></label>
+      <label class="wide">{{ text().notes }}<textarea rows="3" formControlName="notes" maxlength="4000"></textarea></label>
+    </div></fieldset>
+    <fieldset><legend>{{ text().access }}</legend><div class="fields">
+      <label>{{ text().tenant }}<select formControlName="tenantId">@for (tenant of tenants(); track tenant.id) {
+        <option [value]="tenant.id">{{ tenant.name }}</option>
+      }</select></label>
+      <label class="check"><input type="checkbox" formControlName="administrator">{{ text().administrator }}</label>
+    </div></fieldset>
+    <button class="save" type="submit" [disabled]="busy() || form.invalid">{{ text().save }}</button>
+  </form>
+  <button class="change-password" type="button" (click)="changePassword()">{{ text().changePassword }}</button>
+}
+<p role="status" aria-live="polite">@if (status(); as key) { {{ text().status[key] }} }</p></main>

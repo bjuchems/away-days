@@ -1,0 +1,10 @@
+**
+!gradlew
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+!settings.gradle.kts
+!build.gradle.kts
+!modules/general-data-service/build.gradle.kts
+!modules/general-data-service/src/**
+!modules/user-management-service/build.gradle.kts
+!modules/user-management-service/src/**

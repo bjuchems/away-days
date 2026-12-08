@@ -3,14 +3,14 @@
 import re
 from pathlib import Path
 
-from .settings import atomic_write, prepare_settings
+from .settings import atomic_write, new_install_settings, prepare_settings
 
 
 OPS_DIR = Path(__file__).resolve().parent
 BIN_DIR = OPS_DIR.parent
 CHECKOUT_DIR = BIN_DIR.parent
 CONTAINER_DIR = BIN_DIR / "containers"
-RELEASE = "1"
+RELEASE = "2"
 POSTGRES_IMAGE = "postgres:17.12-bookworm"
 KEYCLOAK_IMAGE = "quay.io/keycloak/keycloak:26.8.2"
 IMAGES = f"{POSTGRES_IMAGE}\n{KEYCLOAK_IMAGE}"
@@ -53,12 +53,8 @@ class Installation:
 
         installed = read_record(self.release)
         print(f"Installed release {installed}; target release {RELEASE}.", flush=True)
-        if installed != RELEASE:
-            if command == "migrate":
-                raise RuntimeError(
-                    "This initial release has no migration from the recorded version. Storage is intact."
-                )
-            raise RuntimeError("Use migrate with a release that supports this upgrade.")
+        if installed != RELEASE and not (installed == "1" and command in {"install", "migrate"}):
+            raise RuntimeError(f"Release {installed} requires migration or a matching checkout.")
         if not self.images.is_file() or read_record(self.images) != IMAGES:
             raise RuntimeError(
                 "Installed images differ from this release. Use the matching checkout and saved configuration."
@@ -81,9 +77,11 @@ class Installation:
         if supplied_settings is not None and source != supplied_settings:
             if not supplied_settings.is_file() or not source.is_file():
                 raise RuntimeError("Installation already has settings. Edit config/.env.")
-            if supplied_settings.read_bytes() != source.read_bytes():
+            supplied = supplied_settings.read_bytes()
+            if source.read_bytes() not in (supplied, new_install_settings(supplied)):
                 raise RuntimeError("Installation already has settings. Edit config/.env.")
-        return prepare_settings(self.root, source, initialize)
+        upgrade = command == "install" and self.release.is_file() and read_record(self.release) == "1"
+        return prepare_settings(self.root, source, initialize, upgrade)
 
     def check_storage(self, docker, command):
         if not self.storage.is_dir():
