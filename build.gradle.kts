@@ -1,13 +1,28 @@
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
+import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 plugins {
     id("org.springframework.boot") version "4.2.0" apply false
     id("io.freefair.lombok") version "9.2.0" apply false
 }
 
+val productVersion = providers.fileContents(layout.projectDirectory.file("VERSION")).asText.get().trim()
+val buildVersion = providers.environmentVariable("AWAY_DAYS_BUILD_VERSION").orElse(
+    providers.exec {
+        val python = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+        commandLine(python, rootProject.file("bin/ops/version.py"))
+    }.standardOutput.asText.map { it.trim() }
+)
+
+allprojects {
+    version = productVersion
+}
+
 subprojects {
     group = "org.awaydays"
-    version = "1.0"
+    tasks.withType<BootJar>().configureEach {
+        manifest.attributes("Implementation-Version" to buildVersion.get())
+    }
 
     repositories {
         mavenCentral()

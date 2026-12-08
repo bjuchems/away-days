@@ -1,5 +1,15 @@
 # Platform constraints
 
+## Product versioning
+
+Away Days starts at `0.1.0`. The installer, UIs, and Java services share one product version. The root [VERSION](../../VERSION) file is its source of truth and contains `MAJOR.MINOR.PATCH`. Dependency versions follow their upstream releases.
+
+During `0.x`, increment the patch for compatible fixes and the minor for features or breaking changes. Describe breaking changes in the release notes. Reserve `1.0.0` for the first supported production release with a documented upgrade path. From `1.0.0`, breaking changes to documented APIs, CLI commands, or configuration increment the major, compatible features increment the minor, and compatible fixes increment the patch. [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
+
+Release a tested commit with an immutable Git tag of the form `vMAJOR.MINOR.PATCH` matching `VERSION`. Finishing an iteration and issuing a release are independent decisions. A clean release build uses the product version. Development build identifiers append `-dev.g<commit>` and append `.dirty` for local changes. Sources without Git metadata use `-dev`. Embed the build identifier in the application artifacts and label and tag the installer-built application images with it.
+
+The installer records the product version in `config/product-version` when installation or upgrade succeeds. The existing integer in `config/release` identifies the installation format and governs format migrations. Each service’s Liquibase history tracks its database migrations independently.
+
 ## User interfaces
 
 All user interfaces follow the [domain constraints for interface languages](domain-constraints.md#interface-languages).

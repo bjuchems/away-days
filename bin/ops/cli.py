@@ -10,9 +10,11 @@ from pathlib import Path
 
 from .installation import Installation
 from .lifecycle import run
+from .version import build_version, product_version
 
 
 USAGE = """Usage: away-days COMMAND /absolute/installation-directory [arguments]
+       away-days version [/absolute/installation-directory]
 
   install    [settings-file]          Install or resume this release
   provision                           Run OAuth client and administrator provisioning
@@ -20,9 +22,9 @@ USAGE = """Usage: away-days COMMAND /absolute/installation-directory [arguments]
   stop                                Stop services and retain all data
   uninstall                           Confirm removal of containers and network
   backup     ARCHIVE AGE-RECIPIENT    Create an encrypted cold backup
-  migrate                             Check the upgrade path for this release"""
+  migrate                             Check or migrate the installation format"""
 
-COMMANDS = {"install", "start", "stop", "uninstall", "backup", "migrate", "provision"}
+COMMANDS = {"install", "start", "stop", "uninstall", "backup", "migrate", "provision", "version"}
 
 
 def validate_arguments(command, arguments):
@@ -58,6 +60,12 @@ def interrupt(signum, _frame):
     raise Interrupted(signum)
 
 
+def show_checkout_version():
+    version = product_version()
+    print(f"Checkout product version: {version}")
+    print(f"Checkout build: {build_version(version)}")
+
+
 def main():
     arguments = sys.argv[1:]
     if arguments and arguments[0] in {"-h", "--help", "help"}:
@@ -66,24 +74,29 @@ def main():
     if not arguments or arguments[0] not in COMMANDS:
         print(USAGE, file=sys.stderr)
         return 2
-    if len(arguments) < 2:
-        print("Supply an existing installation directory using its absolute path.", file=sys.stderr)
-        return 2
-
-    command, directory, *command_args = arguments
-    root = Path(directory)
-    if not root.is_absolute() or not root.is_dir():
-        print("Supply an existing installation directory using its absolute path.", file=sys.stderr)
-        return 2
-
     os.umask(0o077)
     signal.signal(signal.SIGINT, interrupt)
     signal.signal(signal.SIGTERM, interrupt)
     try:
+        if arguments == ["version"]:
+            show_checkout_version()
+            return 0
+        command, *operands = arguments
+        root = Path(operands[0]) if operands else None
+        if root is None or not root.is_absolute() or not root.is_dir():
+            print("Supply an existing installation directory using its absolute path.", file=sys.stderr)
+            return 2
         root = root.resolve(strict=True)
         with installation_lock(root) as lock_fd:
+            command_args = operands[1:]
             validate_arguments(command, command_args)
-            run(Installation(root), command, command_args, lock_fd)
+            installation = Installation(root)
+            if command == "version":
+                installation.validate_path()
+                show_checkout_version()
+                installation.show_version()
+            else:
+                run(installation, command, command_args, lock_fd)
     except Interrupted as error:
         return 128 + error.signum
     except subprocess.CalledProcessError as error:

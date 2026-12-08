@@ -1,14 +1,16 @@
 FROM node:24-bookworm-slim AS build
-WORKDIR /app
-COPY package*.json ./
+WORKDIR /src/modules/admin-ui
+COPY modules/admin-ui/package*.json ./
 RUN npm ci --no-fund --no-audit
-COPY angular.json tsconfig.json ./
-COPY src src
-RUN npm run build
+COPY VERSION /src/VERSION
+COPY modules/admin-ui/angular.json modules/admin-ui/tsconfig.json modules/admin-ui/write-version.mjs ./
+COPY modules/admin-ui/src src
+ARG AWAY_DAYS_BUILD_VERSION
+RUN AWAY_DAYS_BUILD_VERSION="${AWAY_DAYS_BUILD_VERSION:-$(cat /src/VERSION)-dev}" npm run build
 
 FROM node:24-bookworm-slim
 WORKDIR /app
-COPY --from=build /app/dist/admin-ui/browser public
-COPY server.mjs .
+COPY --from=build /src/modules/admin-ui/dist/admin-ui/browser public
+COPY modules/admin-ui/server.mjs .
 USER node
 CMD ["node", "server.mjs"]

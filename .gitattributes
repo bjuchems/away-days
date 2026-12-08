@@ -1,4 +1,5 @@
 /gradlew text eol=lf
+/VERSION text eol=lf
 /gradlew.bat text eol=crlf
 /gradle/wrapper/gradle-wrapper.jar binary
 /bin/containers/password-blacklists/* text eol=lf

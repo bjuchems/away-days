@@ -12,15 +12,21 @@ I also want to demonstrate that I can design and build a multi-tier microservice
 
 ## Project status
 
-Release 2 includes the Angular Admin UI, Spring User Management API, one-shot Spring Boot General Data Service, PostgreSQL 17.12, and Keycloak 26.8.2. System administrators can sign in and edit their account.
+Away Days starts at product version `0.1.0`. It includes the Angular Admin UI, Spring User Management API, one-shot Spring Boot General Data Service, PostgreSQL 17.12, and Keycloak 26.8.2. System administrators can sign in and edit their account.
 
 The applications live in `modules/admin-ui`, `modules/general-data-service`, and `modules/user-management-service`. To update an installation from the previous directory layout, rerun `install` with its existing installation directory. The installer replaces the previous User Management container and reuses the database and credentials.
 
+Run `./bin/away-days version` to see the checkout’s product version and build identifier. Supply the installation directory to see the installed product version and format as well. This works with Docker stopped. Older installations report the product version as `not recorded` until the next successful `install`. An existing format-2 installation can adopt `0.1.0` in place.
+
+The Java JARs carry the build identifier in their `Implementation-Version` manifest entry. The running Admin UI serves the product version and build identifier at `/version.json`. Release tags, development identifiers, and compatibility rules are documented in the [platform constraints](.ai/project/platform-constraints.md#product-versioning).
+
+To cut a release, commit the intended `VERSION`, run the Gradle build and Playwright suite on that commit, and tag it once those checks pass. For the first release, the tag command is `git tag -a v0.1.0 -m "Away Days 0.1.0"`. On a clean tagged checkout, `./bin/away-days version` reports `0.1.0` for both the product and the build.
+
 ## Building the Java services
 
-With JDK 25 and Docker running, run `./gradlew build` from the repository root to test and package both services. The User Management integration tests use Testcontainers to start a disposable PostgreSQL database and apply the service's Liquibase migrations. The wrapper downloads the pinned Gradle distribution on first use and caches it locally. On Windows, use `gradlew.bat`.
+With JDK 25, Python 3, and Docker available, run `./gradlew build` from the repository root to test and package both services. Native Java and Admin UI builds use Python and, in a Git checkout, Git to identify the build. The User Management integration tests use Testcontainers to start a disposable PostgreSQL database and apply the service's Liquibase migrations. The wrapper downloads the pinned Gradle distribution on first use and caches it locally. On Windows, use `gradlew.bat`.
 
-To build a single service, run `./gradlew :general-data-service:build` or `./gradlew :user-management-service:build`. The executable Spring Boot JARs are written to each module's `build/libs/` directory. Docker builds use the same wrapper and supply their own JDK.
+To build a single service, run `./gradlew :general-data-service:build` or `./gradlew :user-management-service:build`. The executable Spring Boot JARs are written to each module's `build/libs/` directory. Docker builds use the repository root as the build context. The service images use the same wrapper and supply their own JDK.
 
 ## Local installation
 
@@ -61,7 +67,7 @@ To customize first installation, copy [.env.example](bin/containers/.env.example
 
 | Installation directory | Contents |
 | --- | --- |
-| `config/` | Installed settings in `.env`, the infrastructure release and image versions, and the PostgreSQL system identifier. |
+| `config/` | Installed settings in `.env`, the product version in `product-version`, the integer installation format in `release`, the infrastructure images, and the PostgreSQL system identifier. |
 | `secrets/` | Plaintext credential files. The directory is created with mode `0700` and each file with mode `0600`. Run the tool under the same operator account. Service credentials are mounted read-only. The setup job also writes generated human credentials under `secrets/administrator/`. |
 | `postgres/` | Host bind mount for all application and identity records. Docker volume cleanup leaves this directory in place. |
 
@@ -90,12 +96,13 @@ If an account's password is compromised, an authorized Keycloak administrator sh
 
 | Command | Behavior |
 | --- | --- |
+| `./bin/away-days version "$instance"` | Show the checkout and installed product versions and the installed format. |
 | `./bin/away-days install "$instance"` | Install, resume an interrupted install, or reinstall the same release from a fresh checkout. |
 | `./bin/away-days provision "$instance"` | Run the Spring Boot setup service against the running release. It provisions OAuth clients, then the administrator, and exits. Repeated runs preserve existing accounts and credentials and report a conflicting account for operator review. |
 | `./bin/away-days stop "$instance"` | Stop the services and keep their containers and data. |
 | `./bin/away-days start "$instance"` | Start an installed release and wait for readiness. |
 | `./bin/away-days uninstall "$instance"` | Preview the project, containers, and networks. Type the displayed project name to confirm. The entire installation directory and backups survive. |
-| `./bin/away-days migrate "$instance"` | Upgrade a release 1 installation in place, preserving Keycloak and PostgreSQL data, or report that release 2 is current. |
+| `./bin/away-days migrate "$instance"` | Upgrade installation format 1 in place, preserving Keycloak and PostgreSQL data, or report that format 2 is current. |
 
 To reinstall after uninstall, check out the matching release and run `install` with the same directory. The tool checks the PostgreSQL major version and system identifier before provisioning. If credentials or database files are missing, recover the original files from backup. Editing a password file alone does not rotate a database credential.
 
@@ -107,7 +114,7 @@ A backup briefly stops the services, streams the whole installation's configurat
 # Create the backup identity once.
 age-keygen -o "$HOME/away-days-backup.key"
 recipient=$(age-keygen -y "$HOME/away-days-backup.key")
-./bin/away-days backup "$instance" "$HOME/away-days-release1.tar.age" "$recipient"
+./bin/away-days backup "$instance" "$HOME/away-days-backup.tar.age" "$recipient"
 ```
 
 Restore a trusted archive into a new, empty directory with the matching release, architecture, and compatible PostgreSQL runtime. Extract as the operator who will run the restored services. Proceed with installation only after decryption and extraction succeed.
@@ -116,7 +123,7 @@ Restore a trusted archive into a new, empty directory with the matching release,
 set -o pipefail
 restored="$HOME/away-days-restored"
 mkdir -m 700 "$restored" &&
-  age --decrypt -i "$HOME/away-days-backup.key" "$HOME/away-days-release1.tar.age" |
+  age --decrypt -i "$HOME/away-days-backup.key" "$HOME/away-days-backup.tar.age" |
   tar -xf - -C "$restored"
 ```
 

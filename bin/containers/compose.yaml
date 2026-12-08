@@ -1,3 +1,10 @@
+x-versioned-build: &versioned-build
+  context: ${AD_SOURCE:?}
+  args:
+    AWAY_DAYS_BUILD_VERSION: ${AD_BUILD_VERSION:-}
+  labels:
+    org.opencontainers.image.version: ${AD_BUILD_VERSION:-local}
+
 services:
   postgres:
     image: ${AD_POSTGRES_IMAGE:?}
@@ -84,8 +91,9 @@ services:
   general-data-service:
     profiles: [setup]
     build:
-      context: ${AD_SOURCE:?}
+      <<: *versioned-build
       dockerfile: modules/general-data-service/Dockerfile
+      tags: ["${COMPOSE_PROJECT_NAME}-general-data-service:${AD_BUILD_VERSION:-local}"]
     user: "${AD_UID:?}:${AD_GID:?}"
     environment:
       KEYCLOAK_URL: http://${AD_HOST:?}:${AD_PORT:?}
@@ -104,8 +112,9 @@ services:
 
   user-management-service:
     build:
-      context: ${AD_SOURCE:?}
+      <<: *versioned-build
       dockerfile: modules/user-management-service/Dockerfile
+      tags: ["${COMPOSE_PROJECT_NAME}-user-management-service:${AD_BUILD_VERSION:-local}"]
     user: "${AD_UID:?}:${AD_GID:?}"
     environment:
       DATABASE_URL: jdbc:postgresql://postgres:5432/user_management?options=-c%20lock_timeout=5s
@@ -121,7 +130,10 @@ services:
       retries: 45
 
   admin-ui:
-    build: ${AD_SOURCE:?}/modules/admin-ui
+    build:
+      <<: *versioned-build
+      dockerfile: modules/admin-ui/Dockerfile
+      tags: ["${COMPOSE_PROJECT_NAME}-admin-ui:${AD_BUILD_VERSION:-local}"]
     ports:
       - "127.0.0.1:${AD_UI_PORT:?}:4200"
     environment:

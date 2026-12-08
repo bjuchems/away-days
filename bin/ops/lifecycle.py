@@ -6,7 +6,8 @@ from pathlib import Path
 
 from .backup import backup
 from .docker import Docker
-from .installation import OPS_DIR, RELEASE, read_record
+from .installation import INSTALLATION_FORMAT, OPS_DIR, read_record
+from .version import build_version, product_version
 
 
 def run(installation, command, arguments, lock_fd):
@@ -19,9 +20,11 @@ def run(installation, command, arguments, lock_fd):
         stop_or_uninstall(installation, docker, command, context)
         return
 
-    installation.check_release(command)
-    if command == "migrate" and read_record(installation.release) == "1":
+    installation.check_format(command)
+    if command == "migrate" and read_record(installation.format_record) == "1":
         command = "install"
+    version = product_version()
+    docker.env["AD_BUILD_VERSION"] = build_version(version)
     supplied_settings = Path(arguments[0]) if command == "install" and arguments else None
     host, port, ui_port, username, prevent_reuse, blocklist_enabled = installation.configure(command, supplied_settings)
     docker.env.update(AD_HOST=host, AD_PORT=str(port), AD_UI_PORT=str(ui_port), AD_ADMIN_USERNAME=username,
@@ -34,20 +37,20 @@ def run(installation, command, arguments, lock_fd):
     installation.check_storage(docker, command)
 
     if starting:
-        start(installation, docker, install=command == "install")
+        start(installation, docker, install_version=version if command == "install" else None)
     elif command == "provision":
         if docker.previous_management_containers(running_only=True):
             setup(docker, "-e", "MANAGEMENT_URL=http://user-management:8080")
         else:
             setup(docker)
     elif command == "migrate":
-        print(f"Release {RELEASE} is current. No migrations to apply.")
+        print(f"Installation format {INSTALLATION_FORMAT} is current. No migrations to apply.")
     else:
         backup(docker, Path(arguments[0]), arguments[1])
 
 
 def stop_or_uninstall(installation, docker, command, context):
-    if not installation.release.is_file() and not installation.progress.is_dir():
+    if not installation.format_record.is_file() and not installation.progress.is_dir():
         raise RuntimeError("Unrecognized installation.")
     if command == "stop":
         previous = docker.previous_management_containers(running_only=True)
@@ -72,7 +75,8 @@ def setup(docker, *options):
     docker.compose("run", "--rm", "--no-deps", "-T", *options, "general-data-service")
 
 
-def start(installation, docker, install):
+def start(installation, docker, install_version):
+    install = install_version is not None
     docker.compose("up", "-d", "--wait", "--wait-timeout", "120", "postgres")
     if install:
         installation.record_system_id(docker.postgres_system_id())
@@ -99,7 +103,7 @@ def start(installation, docker, install):
         setup(docker)
     docker.compose("up", "-d", "--wait", "--wait-timeout", "60", "admin-ui")
     if install:
-        installation.finish_install()
+        installation.finish_install(install_version)
 
     host = docker.env["AD_HOST"]
     port = docker.env["AD_PORT"]

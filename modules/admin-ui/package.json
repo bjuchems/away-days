@@ -1,7 +1,7 @@
 {
   "name": "away-days-admin-ui",
   "private": true,
-  "scripts": { "build": "ng build" },
+  "scripts": { "build": "ng build && node write-version.mjs" },
   "dependencies": {
     "@angular/common": "22", "@angular/compiler": "22", "@angular/core": "22",
     "@angular/forms": "22", "@angular/platform-browser": "22",

@@ -1,4 +1,5 @@
 **
+!VERSION
 !gradlew
 !gradle/wrapper/gradle-wrapper.jar
 !gradle/wrapper/gradle-wrapper.properties
@@ -8,3 +9,9 @@
 !modules/general-data-service/src/**
 !modules/user-management-service/build.gradle.kts
 !modules/user-management-service/src/**
+!modules/admin-ui/package*.json
+!modules/admin-ui/angular.json
+!modules/admin-ui/tsconfig.json
+!modules/admin-ui/write-version.mjs
+!modules/admin-ui/server.mjs
+!modules/admin-ui/src/**
