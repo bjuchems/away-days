@@ -1,5 +1,6 @@
 package org.awaydays.usermanagementservice.external;
 
+import org.awaydays.commons.identity.AccessToken;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,7 +23,7 @@ public interface KeycloakClient {
     @PostMapping(
             value = "/realms/away-days/protocol/openid-connect/token",
             consumes = "application/x-www-form-urlencoded")
-    Map<String, Object> token(@RequestBody MultiValueMap<String, String> form);
+    AccessToken token(@RequestBody MultiValueMap<String, String> form);
 
     @GetMapping("/admin/realms/away-days/users?exact=true&briefRepresentation=false")
     List<User> find(

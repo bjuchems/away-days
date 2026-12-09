@@ -3,12 +3,12 @@ package org.awaydays.generaldataservice.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.awaydays.commons.bootstrap.BootstrapCredentials;
+import org.awaydays.commons.bootstrap.BootstrapStatus;
 import org.awaydays.generaldataservice.component.AdministratorPasswordFile;
 import org.awaydays.generaldataservice.component.ServiceCredentials;
 import org.awaydays.generaldataservice.configuration.SetupProperties;
 import org.awaydays.generaldataservice.external.UserManagementClient;
-import org.awaydays.generaldataservice.external.UserManagementClient.Credentials;
-import org.awaydays.generaldataservice.external.UserManagementClient.Status;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Service;
 
@@ -19,10 +19,10 @@ import java.io.IOException;
 @RequiredArgsConstructor
 @Slf4j
 public class InitialAdministratorStep implements SetupStep {
-    private final ServiceCredentials credentials;
-    private final UserManagementClient management;
-    private final AdministratorPasswordFile passwordFile;
-    private final SetupProperties settings;
+    private final AdministratorPasswordFile administratorPasswordFile;
+    private final ServiceCredentials serviceCredentials;
+    private final SetupProperties setupProperties;
+    private final UserManagementClient userManagementClient;
 
     @Override
     public String name() {
@@ -31,14 +31,14 @@ public class InitialAdministratorStep implements SetupStep {
 
     @Override
     public void execute() throws IOException {
-        String bearer = credentials.applicationBearer();
-        management.ensureSystemTenant(bearer);
+        String bearer = serviceCredentials.applicationBearer();
+        userManagementClient.ensureSystemTenant(bearer);
         log.info("SYSTEM tenant ready");
-        String username = settings.adminUsername();
-        Status status = management.status(bearer, username);
-        if (status == Status.ABSENT || status == Status.PENDING) {
-            String password = passwordFile.prepare(status == Status.PENDING);
-            status = management.provision(bearer, new Credentials(username, password));
+        String username = setupProperties.adminUsername();
+        BootstrapStatus status = userManagementClient.status(bearer, username);
+        if (status == BootstrapStatus.ABSENT || status == BootstrapStatus.PENDING) {
+            String password = administratorPasswordFile.prepare(status == BootstrapStatus.PENDING);
+            status = userManagementClient.provision(bearer, new BootstrapCredentials(username, password));
         }
         switch (status) {
             case CONFLICT ->
@@ -46,11 +46,11 @@ public class InitialAdministratorStep implements SetupStep {
                             "Initial administrator conflict: an existing account has a different"
                                 + " identity, tenant or role. Review it manually.");
             case READY -> {
-                if (passwordFile.publishIfPending()) {
+                if (administratorPasswordFile.publishIfPending()) {
                     log.info(
                             "Initial administrator ready. Credential file:"
                                 + " secrets/administrator/{}",
-                            passwordFile.filename());
+                            administratorPasswordFile.filename());
                 } else {
                     log.info("Existing initial administrator verified");
                 }

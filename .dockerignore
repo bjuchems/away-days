@@ -15,3 +15,7 @@
 !modules/admin-ui/write-version.mjs
 !modules/admin-ui/server.mjs
 !modules/admin-ui/src/**
+!modules/away-days-commons/build.gradle.kts
+!modules/away-days-commons/src/**
+!modules/away-days-ui-commons/package.json
+!modules/away-days-ui-commons/src/**

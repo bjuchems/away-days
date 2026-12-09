@@ -21,8 +21,8 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class SetupService {
-    private final ApplicationArguments arguments;
-    private final List<SetupStep> steps;
+    private final ApplicationArguments applicationArguments;
+    private final List<SetupStep> setupSteps;
     private final Tracer tracer;
 
     @PostConstruct
@@ -46,10 +46,10 @@ public class SetupService {
     }
 
     private List<SetupStep> selectedSteps() {
-        var phases = arguments.getNonOptionArgs();
-        if (phases.isEmpty()) return steps;
+        var phases = applicationArguments.getNonOptionArgs();
+        if (phases.isEmpty()) return setupSteps;
         if (phases.size() == 1) {
-            for (SetupStep step : steps) {
+            for (SetupStep step : setupSteps) {
                 if (step.name().equals(phases.getFirst())) return List.of(step);
             }
         }

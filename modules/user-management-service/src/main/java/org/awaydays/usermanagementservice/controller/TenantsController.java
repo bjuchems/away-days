@@ -26,34 +26,36 @@ import java.util.UUID;
 @RequestMapping("/api/tenants")
 @RequiredArgsConstructor
 public class TenantsController {
-    private final TenantService tenants;
+    private final TenantService tenantService;
 
     public record Name(@NotBlank @Size(max = 255) String name) {}
 
     @GetMapping
     public List<Tenant> list() {
-        return tenants.list();
+        return tenantService.list();
     }
 
     @GetMapping("/{id}")
     public Tenant get(@PathVariable UUID id) {
-        return tenants.get(id);
+        return tenantService.get(id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Tenant create(@Valid @RequestBody Name request) {
-        return tenants.create(request.name());
+        return tenantService.create(request.name());
     }
 
     @PutMapping("/{id}")
-    public Tenant edit(@PathVariable UUID id, @Valid @RequestBody Name request) {
-        return tenants.rename(id, request.name());
+    public Tenant edit(
+            @PathVariable UUID id,
+            @Valid @RequestBody Name request) {
+        return tenantService.rename(id, request.name());
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
-        tenants.delete(id);
+        tenantService.delete(id);
     }
 }

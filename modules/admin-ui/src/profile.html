@@ -1,7 +1,7 @@
 <header>
   <div class="brand">Away Days <span>{{ text().admin }}</span></div>
   <div class="actions">
-    <button class="link" type="button" [attr.lang]="language.alternative().code" (click)="language.switchLanguage()">{{ language.alternative().name }}</button>
+    <button class="link" type="button" [attr.lang]="languageService.alternative().code" (click)="languageService.switchLanguage()">{{ languageService.alternative().name }}</button>
     @if (signedIn()) {
       <button class="link" type="button" (click)="signOut()">{{ text().signOut }}</button>
     }
@@ -19,10 +19,14 @@
       <label class="wide">{{ text().notes }}<textarea rows="3" formControlName="notes" maxlength="4000"></textarea></label>
     </div></fieldset>
     <fieldset><legend>{{ text().access }}</legend><div class="fields">
-      <label>{{ text().tenant }}<select formControlName="tenantId">@for (tenant of tenants(); track tenant.id) {
+      <label>{{ text().tenant }}<select formControlName="tenantId">@for (tenant of availableTenants(); track tenant.id) {
         <option [value]="tenant.id">{{ tenant.name }}</option>
       }</select></label>
-      <label class="check"><input type="checkbox" formControlName="administrator">{{ text().administrator }}</label>
+      <fieldset class="wide roles" formGroupName="roles"><legend>{{ text().roles }}</legend>
+        @for (role of availableRoles(); track role) {
+          <label class="check"><input type="checkbox" [formControlName]="role">{{ text().roleNames[role] }}</label>
+        }
+      </fieldset>
     </div></fieldset>
     <button class="save" type="submit" [disabled]="busy() || form.invalid">{{ text().save }}</button>
   </form>

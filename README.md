@@ -12,7 +12,7 @@ I also want to demonstrate that I can design and build a multi-tier microservice
 
 ## Project status
 
-Away Days starts at product version `0.1.0`. It includes the Angular Admin UI, Spring User Management API, one-shot Spring Boot General Data Service, PostgreSQL 17.12, and Keycloak 26.8.2. System administrators can sign in and edit their account.
+Away Days starts at product version `0.1.0`. It includes the Angular Admin UI, Spring User Management API, one-shot Spring Boot General Data Service, PostgreSQL 17.12, and Keycloak 26.8.2. System and tenant administrators can sign in and edit their account.
 
 The applications live in `modules/admin-ui`, `modules/general-data-service`, and `modules/user-management-service`. To update an installation from the previous directory layout, rerun `install` with its existing installation directory. The installer replaces the previous User Management container and reuses the database and credentials.
 
@@ -59,7 +59,7 @@ Open [My account](http://localhost:4200/account) and log in as `Administrator` w
 
 On first use, the Admin UI and Keycloak sign-in and password forms use the first German or English entry in your browser’s language preferences. If neither language is available, they open in German. Use **Deutsch** or **English** in the Admin UI header, or the language menu on either Keycloak form, to switch. Switching in the Admin UI preserves unsaved edits and remembers your choice in that browser. For an existing installation, run `./bin/away-days install "$instance"` from the updated checkout to rebuild the Admin UI and apply the realm settings.
 
-The UI and Keycloak publish loopback ports. Node.js serves the Angular UI and forwards its authenticated API calls to the internal Spring service. Each management request checks the signed-in user’s current administrator role.
+The UI and Keycloak publish loopback ports. Node.js serves the Angular UI and forwards its authenticated API calls to the internal Spring service. Each management request checks the signed-in user’s current privileges and tenant.
 
 ### Configuration and access
 
@@ -131,7 +131,7 @@ For disaster recovery, retain the original issuer and stop any other instance us
 
 ## User Management API
 
-The UI forwards `/api` calls to User Management. Send an administrator’s Away Days access token with the `user-management` audience. `GET /api/me` returns the current account. The `/api/accounts` and `/api/tenants` collections support GET and POST. Individual resources support GET, PUT, and DELETE by UUID. Tenant writes take a `name`. Account creation takes a `profile` object and an initial `password`. Account updates take the profile directly. The profile includes username, optional first name, last name, email, job title and notes, a roles array, and one tenant UUID. Removing administrator privileges takes effect on the next management request. The API protects the `SYSTEM` tenant and rejects deletion of tenants that still have members.
+The UI forwards `/api` calls to User Management. Send an administrator’s Away Days access token with the `user-management` audience. `GET /api/me` returns the current account with its assigned roles and effective privileges. The `/api/accounts` and `/api/tenants` collections support GET and POST. Individual resources support GET, PUT, and DELETE by UUID. Tenant writes take a `name`. Account creation takes a `profile` object and an initial `password`. Account updates take the profile directly. The profile includes username, optional first name, last name, email, job title and notes, a roles array, and one tenant UUID. Tenant administrators can list and manage accounts in their own tenant and edit its settings. System administrators manage tenants globally and have exclusive control of system administrator accounts. Role changes take effect on the next management request. The API protects the `SYSTEM` tenant and rejects deletion of tenants that still have members.
 
 ## Browser end-to-end tests
 

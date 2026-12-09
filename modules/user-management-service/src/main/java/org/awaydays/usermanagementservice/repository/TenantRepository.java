@@ -1,44 +1,28 @@
 package org.awaydays.usermanagementservice.repository;
 
-import lombok.RequiredArgsConstructor;
-
 import org.awaydays.usermanagementservice.model.Tenant;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.awaydays.usermanagementservice.repository.model.TenantEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-@Repository
-@RequiredArgsConstructor
-public class TenantRepository {
-    private final JdbcClient jdbc;
+public interface TenantRepository extends JpaRepository<TenantEntity, UUID> {
+    List<Tenant> findAllByOrderByNameAsc();
 
-    public List<Tenant> list() {
-        return jdbc.sql("SELECT id, name FROM tenant ORDER BY name").query(Tenant.class).list();
-    }
+    Optional<Tenant> findTenantById(UUID id);
 
-    public Optional<Tenant> find(UUID id) {
-        return jdbc.sql("SELECT id, name FROM tenant WHERE id=?")
-                .param(id)
-                .query(Tenant.class)
-                .optional();
-    }
+    @Transactional
+    @Modifying
+    @Query("update TenantEntity t set t.name = :name where t.id = :id")
+    int rename(UUID id, String name);
 
-    public void create(Tenant tenant) {
-        jdbc.sql("INSERT INTO tenant(id,name) VALUES (?,?)")
-                .params(tenant.id(), tenant.name())
-                .update();
-    }
-
-    public int rename(Tenant tenant) {
-        return jdbc.sql("UPDATE tenant SET name=? WHERE id=?")
-                .params(tenant.name(), tenant.id())
-                .update();
-    }
-
-    public int delete(UUID id) {
-        return jdbc.sql("DELETE FROM tenant WHERE id=?").param(id).update();
-    }
+    @Transactional
+    @Modifying
+    @Query("delete from TenantEntity t where t.id = :id")
+    int delete(UUID id);
 }

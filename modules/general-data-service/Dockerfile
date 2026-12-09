@@ -2,6 +2,8 @@ FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY gradlew settings.gradle.kts build.gradle.kts VERSION ./
 COPY gradle gradle
+COPY modules/away-days-commons/build.gradle.kts modules/away-days-commons/
+COPY modules/away-days-commons/src modules/away-days-commons/src
 COPY modules/general-data-service/build.gradle.kts modules/general-data-service/
 COPY modules/user-management-service/build.gradle.kts modules/user-management-service/
 COPY modules/general-data-service/src modules/general-data-service/src

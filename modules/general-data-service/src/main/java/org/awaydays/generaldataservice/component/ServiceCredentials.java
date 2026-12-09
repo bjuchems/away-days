@@ -11,7 +11,7 @@ import org.springframework.util.LinkedMultiValueMap;
 @RequiredArgsConstructor
 public class ServiceCredentials {
     private final Environment environment;
-    private final KeycloakClient keycloak;
+    private final KeycloakClient keycloakClient;
 
     public String masterBearer() {
         return bearer("master", "away-days-setup", secret("setup_client_secret"));
@@ -38,6 +38,6 @@ public class ServiceCredentials {
         form.add("grant_type", "client_credentials");
         form.add("client_id", clientId);
         form.add("client_secret", secret);
-        return "Bearer " + keycloak.token(realm, form).accessToken();
+        return keycloakClient.token(realm, form).bearer();
     }
 }

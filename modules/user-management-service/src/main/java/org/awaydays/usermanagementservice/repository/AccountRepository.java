@@ -1,153 +1,111 @@
 package org.awaydays.usermanagementservice.repository;
 
-import lombok.RequiredArgsConstructor;
+import jakarta.persistence.LockModeType;
 
-import org.awaydays.usermanagementservice.model.Account;
+import org.awaydays.commons.authorization.Role;
+import org.awaydays.usermanagementservice.model.AccountState;
 import org.awaydays.usermanagementservice.model.Profile;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Repository;
+import org.awaydays.usermanagementservice.repository.model.AccountEntity;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
-@Repository
-@RequiredArgsConstructor
-public class AccountRepository {
-    private final JdbcTemplate jdbc;
+public interface AccountRepository extends JpaRepository<AccountEntity, UUID> {
+    @EntityGraph(attributePaths = "roles")
+    List<AccountEntity> findAllByOrderByLoginKeyAsc();
 
-    public record Row(Account account, UUID subject, String state, String pendingProfile) {}
+    @EntityGraph(attributePaths = "roles")
+    @Query("""
+            select a from AccountEntity a
+            where a.tenantId = :tenantId and :excludedRole not member of a.roles
+            order by a.loginKey
+            """)
+    List<AccountEntity> tenantAccounts(UUID tenantId, Role excludedRole);
 
-    public List<Row> list() {
-        return jdbc.query("SELECT * FROM account ORDER BY login_key", this::map);
+    boolean existsByTenantIdOrPendingTenant(UUID tenantId, UUID pendingTenant);
+
+    default Optional<AccountEntity> byUsername(String username) {
+        return findByLoginKey(Profile.loginKey(username));
     }
 
-    public Optional<Row> byId(UUID id) {
-        return jdbc.query("SELECT * FROM account WHERE id=?", this::map, id).stream().findFirst();
+    @EntityGraph(attributePaths = "roles")
+    Optional<AccountEntity> findByLoginKey(String loginKey);
+
+    @EntityGraph(attributePaths = "roles")
+    @Query("""
+            select a from AccountEntity a where a.subject = :subject
+              and a.state in (org.awaydays.usermanagementservice.model.AccountState.ACTIVE,
+                              org.awaydays.usermanagementservice.model.AccountState.RENAMING)
+            """)
+    Optional<AccountEntity> activeBySubject(UUID subject);
+
+    default void reserve(UUID id, Profile profile) {
+        save(new AccountEntity(id, profile));
     }
 
-    public Optional<Row> byUsername(String username) {
-        return jdbc
-                .query(
-                        "SELECT * FROM account WHERE login_key=?",
-                        this::map,
-                        username.toLowerCase(Locale.ROOT))
-                .stream()
-                .findFirst();
+    @Transactional
+    @Modifying
+    @Query("""
+            update AccountEntity a set a.subject = :subject,
+                a.state = org.awaydays.usermanagementservice.model.AccountState.ACTIVE
+            where a.id = :id and a.state = org.awaydays.usermanagementservice.model.AccountState.CREATING
+            """)
+    void activate(UUID id, UUID subject);
+
+    @Transactional
+    @Modifying
+    @Query("""
+            update AccountEntity a set a.loginKey = :loginKey,
+                a.pendingProfile = :pendingProfile, a.pendingTenant = :pendingTenant,
+                a.state = org.awaydays.usermanagementservice.model.AccountState.RENAMING
+            where a.id = :id and a.state = org.awaydays.usermanagementservice.model.AccountState.ACTIVE
+            """)
+    void stageRename(UUID id, String loginKey, String pendingProfile, UUID pendingTenant);
+
+    @Transactional
+    @Modifying
+    @Query("""
+            update AccountEntity a set a.loginKey = :loginKey,
+                a.pendingProfile = null, a.pendingTenant = null,
+                a.state = org.awaydays.usermanagementservice.model.AccountState.ACTIVE
+            where a.id = :id and a.state = org.awaydays.usermanagementservice.model.AccountState.RENAMING
+            """)
+    void cancelRename(UUID id, String loginKey);
+
+    @EntityGraph(attributePaths = "roles")
+    @Query("""
+            select a from AccountEntity a
+            where a.state in (org.awaydays.usermanagementservice.model.AccountState.RENAMING,
+                              org.awaydays.usermanagementservice.model.AccountState.DELETING)
+            """)
+    List<AccountEntity> unfinishedChanges();
+
+    @Transactional
+    default void edit(UUID id, Profile profile) {
+        findByIdAndStateIn(id, List.of(AccountState.ACTIVE, AccountState.RENAMING))
+                .ifPresent(accountEntity -> accountEntity.completeEdit(profile));
     }
 
-    public Optional<Row> administrator(UUID subject) {
-        return jdbc
-                .query(
-                        "SELECT * FROM account WHERE subject=? AND administrator AND state IN"
-                                + " ('ACTIVE','RENAMING')",
-                        this::map,
-                        subject)
-                .stream()
-                .findFirst();
-    }
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<AccountEntity> findByIdAndStateIn(UUID id, List<AccountState> states);
 
-    public void reserve(UUID id, Profile p) {
-        jdbc.update(
-                """
-                INSERT INTO account(id,username,login_key,first_name,last_name,job_title,notes,email,administrator,tenant_id,state)
-                VALUES (?,?,?,?,?,?,?,?,?,?,'CREATING')
-                """,
-                id,
-                p.username(),
-                p.username().toLowerCase(Locale.ROOT),
-                p.firstName(),
-                p.lastName(),
-                p.jobTitle(),
-                p.notes(),
-                p.email(),
-                p.isAdministrator(),
-                p.tenantId());
-    }
+    @Transactional
+    @Modifying
+    @Query("""
+            update AccountEntity a set a.state = org.awaydays.usermanagementservice.model.AccountState.DELETING
+            where a.id = :id
+            """)
+    void markDeleting(UUID id);
 
-    public void activate(UUID id, UUID subject) {
-        jdbc.update(
-                "UPDATE account SET subject=?, state='ACTIVE' WHERE id=? AND state='CREATING'",
-                subject,
-                id);
-    }
-
-    public void stageRename(UUID id, Profile desired, String serializedProfile) {
-        jdbc.update(
-                """
-                UPDATE account SET state='RENAMING', login_key=?, pending_profile=?, pending_tenant=?
-                WHERE id=? AND state='ACTIVE'
-                """,
-                desired.username().toLowerCase(Locale.ROOT),
-                serializedProfile,
-                desired.tenantId(),
-                id);
-    }
-
-    public void cancelRename(UUID id, String previousUsername) {
-        jdbc.update(
-                """
-                UPDATE account SET state='ACTIVE', login_key=?, pending_profile=NULL, pending_tenant=NULL
-                WHERE id=? AND state='RENAMING'
-                """,
-                previousUsername.toLowerCase(Locale.ROOT),
-                id);
-    }
-
-    public List<Row> unfinishedChanges() {
-        return jdbc.query(
-                "SELECT * FROM account WHERE state IN ('RENAMING','DELETING')", this::map);
-    }
-
-    public void edit(UUID id, Profile p) {
-        jdbc.update(
-                """
-                UPDATE account SET username=?,login_key=?,first_name=?,last_name=?,job_title=?,notes=?,
-                email=?,administrator=?,tenant_id=?,state='ACTIVE',pending_profile=NULL,pending_tenant=NULL WHERE id=? AND state IN ('ACTIVE','RENAMING')
-                """,
-                p.username(),
-                p.username().toLowerCase(Locale.ROOT),
-                p.firstName(),
-                p.lastName(),
-                p.jobTitle(),
-                p.notes(),
-                p.email(),
-                p.isAdministrator(),
-                p.tenantId(),
-                id);
-    }
-
-    public void markDeleting(UUID id) {
-        jdbc.update("UPDATE account SET state='DELETING' WHERE id=?", id);
-    }
-
-    public void remove(UUID id) {
-        jdbc.update("DELETE FROM account WHERE id=?", id);
-    }
-
-    private Row map(ResultSet rs, int index) throws SQLException {
-        var roles =
-                rs.getBoolean("administrator")
-                        ? Set.of(Profile.Role.SYSTEM_ADMINISTRATOR)
-                        : Set.<Profile.Role>of();
-        Profile profile =
-                new Profile(
-                        rs.getString("username"),
-                        rs.getString("first_name"),
-                        rs.getString("last_name"),
-                        rs.getString("job_title"),
-                        rs.getString("notes"),
-                        rs.getString("email"),
-                        roles,
-                        rs.getObject("tenant_id", UUID.class));
-        return new Row(
-                new Account(rs.getObject("id", UUID.class), profile),
-                rs.getObject("subject", UUID.class),
-                rs.getString("state"),
-                rs.getString("pending_profile"));
-    }
+    @Transactional
+    @Modifying
+    @Query("delete from AccountEntity a where a.id = :id")
+    void remove(UUID id);
 }

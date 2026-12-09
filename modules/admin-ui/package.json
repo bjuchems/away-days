@@ -3,6 +3,7 @@
   "private": true,
   "scripts": { "build": "ng build && node write-version.mjs" },
   "dependencies": {
+    "away-days-ui-commons": "file:../away-days-ui-commons",
     "@angular/common": "22", "@angular/compiler": "22", "@angular/core": "22",
     "@angular/forms": "22", "@angular/platform-browser": "22",
     "@opentelemetry/api": "^1.9.0", "@opentelemetry/sdk-trace-web": "^2.0.0",

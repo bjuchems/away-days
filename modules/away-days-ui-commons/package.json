@@ -1,0 +1,6 @@
+{
+  "name": "away-days-ui-commons",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts"
+}

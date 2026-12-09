@@ -20,8 +20,8 @@ public class AdministratorPasswordFile {
     private final Path destination;
     private final Path pending;
 
-    public AdministratorPasswordFile(SetupProperties settings) throws NoSuchAlgorithmException {
-        String username = settings.adminUsername();
+    public AdministratorPasswordFile(SetupProperties setupProperties) throws NoSuchAlgorithmException {
+        String username = setupProperties.adminUsername();
         String suffix = "";
         if (!username.equals("Administrator")) {
             byte[] digest =
@@ -30,7 +30,7 @@ public class AdministratorPasswordFile {
             suffix = "-" + HexFormat.of().formatHex(digest);
         }
         destination =
-                settings.credentialDirectory().resolve("administrator" + suffix + "-password");
+                setupProperties.credentialDirectory().resolve("administrator" + suffix + "-password");
         pending = destination.resolveSibling(destination.getFileName() + ".pending");
     }
 

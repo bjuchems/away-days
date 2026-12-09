@@ -1,5 +1,7 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /src/modules/admin-ui
+COPY modules/away-days-ui-commons/package.json ../away-days-ui-commons/
+COPY modules/away-days-ui-commons/src ../away-days-ui-commons/src
 COPY modules/admin-ui/package*.json ./
 RUN npm ci --no-fund --no-audit
 COPY VERSION /src/VERSION

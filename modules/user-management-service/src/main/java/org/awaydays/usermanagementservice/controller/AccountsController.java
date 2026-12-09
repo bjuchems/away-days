@@ -10,7 +10,6 @@ import org.awaydays.usermanagementservice.model.Account;
 import org.awaydays.usermanagementservice.model.Profile;
 import org.awaydays.usermanagementservice.service.AccountService;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,7 +27,7 @@ import java.util.UUID;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class AccountsController {
-    private final AccountService accounts;
+    private final AccountService accountService;
 
     public record Create(@Valid @NotNull Profile profile, @NotEmpty String password) {
         @Override
@@ -38,34 +37,36 @@ public class AccountsController {
     }
 
     @GetMapping("/me")
-    public Account me(Authentication auth) {
-        return accounts.administrator(UUID.fromString(auth.getName()));
+    public Account me() {
+        return accountService.me();
     }
 
     @GetMapping("/accounts")
     public List<Account> list() {
-        return accounts.list();
+        return accountService.list();
     }
 
     @PostMapping("/accounts")
     @ResponseStatus(HttpStatus.CREATED)
     public Account create(@Valid @RequestBody Create request) {
-        return accounts.create(request.profile(), request.password());
+        return accountService.create(request.profile(), request.password());
     }
 
     @GetMapping("/accounts/{id}")
     public Account get(@PathVariable UUID id) {
-        return accounts.get(id);
+        return accountService.get(id);
     }
 
     @PutMapping("/accounts/{id}")
-    public Account edit(@PathVariable UUID id, @Valid @RequestBody Profile profile) {
-        return accounts.edit(id, profile);
+    public Account edit(
+            @PathVariable UUID id,
+            @Valid @RequestBody Profile profile) {
+        return accountService.edit(id, profile);
     }
 
     @DeleteMapping("/accounts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
-        accounts.delete(id);
+        accountService.delete(id);
     }
 }

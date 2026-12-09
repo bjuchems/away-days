@@ -2,9 +2,9 @@
 --changeset AwayDays.Project:1796644800
 CREATE TABLE tenant (
     id UUID PRIMARY KEY,
-    name VARCHAR(255) NOT NULL UNIQUE,
-    CHECK ((id = '00000000-0000-4000-8000-000000000001') = (name = 'SYSTEM'))
+    name VARCHAR(255) NOT NULL UNIQUE
 );
+
 CREATE TABLE account (
     id UUID PRIMARY KEY,
     subject UUID UNIQUE,
@@ -15,8 +15,14 @@ CREATE TABLE account (
     job_title VARCHAR(255),
     notes VARCHAR(4000),
     email VARCHAR(255),
-    administrator BOOLEAN NOT NULL,
     tenant_id UUID NOT NULL REFERENCES tenant(id),
-    state VARCHAR(10) NOT NULL CHECK (state IN ('CREATING', 'ACTIVE', 'RENAMING', 'DELETING')),
-    CHECK (tenant_id <> '00000000-0000-4000-8000-000000000001' OR administrator)
+    state VARCHAR(10) NOT NULL,
+    pending_profile TEXT,
+    pending_tenant UUID REFERENCES tenant(id)
+);
+
+CREATE TABLE account_roles (
+    account_id UUID NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    role VARCHAR(255) NOT NULL,
+    PRIMARY KEY (account_id, role)
 );

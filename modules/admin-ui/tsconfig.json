@@ -1,5 +1,6 @@
 {
   "compilerOptions": { "strict": true, "target": "ES2022", "module": "preserve", "moduleResolution": "bundler", "experimentalDecorators": true, "skipLibCheck": true, "types": [] },
   "angularCompilerOptions": { "strictTemplates": true },
-  "files": ["src/main.ts"]
+  "files": ["src/main.ts"],
+  "include": ["../away-days-ui-commons/src/**/*.ts"]
 }

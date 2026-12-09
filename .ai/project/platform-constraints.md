@@ -18,17 +18,37 @@ The Admin UI and Holiday UI are separate Angular applications written in TypeScr
 
 The Admin UI manages tenants and bank holiday templates. The Holiday UI serves employees and managers, with the Holiday Request Service as its primary API. The Admin UI calls the Spring User Management API to manage tenants. The Holiday UI calls the same API when a manager adds an employee. Node.js hosts the UIs. The Spring services handle employee provisioning, membership checks, and authorization for application operations.
 
+Name Angular dependency fields and parameters after their type in lower camel case. For example, use `httpClient` for `HttpClient` and `languageService` for `LanguageService`. Use the same names in template bindings.
+
 Implement browser end-to-end (E2E) tests with Playwright Test and TypeScript.
 
 Deployable applications live under `modules/`. Java services use their full kebab-case name for the directory, Gradle project and Spring application name, and the same name without hyphens for the package under `org.awaydays`.
+
+## Shared libraries
+
+Keep shared Java contracts in `modules/away-days-commons`, a plain Gradle JAR that services can depend on individually. Keep shared Angular and TypeScript contracts in the local `modules/away-days-ui-commons` package. Both libraries live alongside their consumers and ship with the same checkout.
+
+When adding or changing functionality, check whether another module needs the same contract or behavior. Share role and privilege names, request and response DTOs used by both a controller and its Feign client, and utilities with common semantics. Keep workflows, persistence and presentation in the module that owns them. Extract code when it removes meaningful duplication or keeps consumers in agreement. Similar-looking code that changes for different reasons can stay local.
 
 ## Backend services
 
 Build and test Java services with the repository's Gradle Wrapper. Each service must be buildable individually from the root build.
 
+Use Spring’s default bean name for component classes, including in SpEL expressions. For example, declare `AccountSecurity` with `@Component` and reference it as `@accountSecurity`.
+
+Name injected fields and parameters after their declared type in lower camel case, including suffixes such as `Service`, `Repository` and `Client`. For example, use `private final AccountRepository accountRepository`. When several dependencies share a type, distinguish them by their purpose.
+
 Enable virtual threads in every Java service with `spring.threads.virtual.enabled=true`. Database integration tests must run against PostgreSQL using Testcontainers.
 
-Away Days uses a multi-tier microservice architecture. Services communicate over REST. The default stack for project-owned backend services is Java on an Azul JDK 25 runtime, Project Lombok, and Spring Boot 4.2.0. Each Spring Boot service that needs persistence uses its own PostgreSQL database. [Spring Boot system requirements](https://docs.spring.io/spring-boot/system-requirements.html)
+Away Days uses a multi-tier microservice architecture. Services communicate over REST. The default stack for project-owned backend services is Java on an Azul JDK 25 runtime, Project Lombok, and Spring Boot 4.2.0. [Spring Boot system requirements](https://docs.spring.io/spring-boot/system-requirements.html)
+
+Every Spring service that persists data must use Spring Data JPA.
+
+Use native queries in Spring Data JPA only when JPQL cannot produce the required result.
+
+Each Spring Boot service that needs persistence uses its own PostgreSQL database.
+
+Enforce business rules and authorization in the service layer. Use database constraints to preserve the structural integrity of stored data.
 
 | Component | Responsibility |
 | --- | --- |
@@ -46,7 +66,9 @@ Propagate W3C Trace Context across service calls and include trace IDs in logs. 
 
 ## Authentication and authorization
 
-- Access to the Admin UI and management API requires a current SYSTEM_ADMINISTRATOR assignment. First-install provisioning uses a dedicated service identity and dedicated endpoints.
+- Apply the [roles and privileges specification](roles-and-privileges.md) to each operation. User Management resolves current assignments from its database for every management request. System administrators have global access. Tenant administrators manage accounts and settings within their assigned tenant. Creating or deleting tenants, managing accounts in the reserved `SYSTEM` tenant, and granting or changing system administrator access require a system administrator.
+- Declare management privileges on Spring service methods with `@PreAuthorize`. Services that use the Spring OAuth2 resource-server starter register the commons `ManagementSecurity` as the `managementSecurity` bean with their accepted user client ID and a `RoleAssignmentLookup` for current assignments. Pass the resource’s tenant ID to `hasPrivilege` for tenant-scoped operations. User Management owns account-target checks and the role database. Account edits check both the stored and proposed profiles within the same synchronized operation.
+- The Admin UI uses the effective privileges returned by User Management to present the available actions. First-install provisioning uses a dedicated service identity and dedicated endpoints.
 - Keycloak authenticates users for both UIs with a username and password and issues access tokens for users and service accounts.
 - Keycloak enforces a 10–128 character password policy for the Away Days realm. Allow spaces, accented letters, lowercase passphrases and pasting. Use incident-driven password changes and no scheduled expiry. Operators can independently configure the local password blocklist and current-password reuse check.
 - New installations enable the bundled, filtered ignis-100K blocklist by default. Operators may replace it or disable checking. Upgrades preserve the installation's list and effective setting.

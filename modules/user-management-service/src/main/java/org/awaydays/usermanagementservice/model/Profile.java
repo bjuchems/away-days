@@ -8,6 +8,12 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import org.awaydays.commons.authorization.Role;
+import org.awaydays.commons.authorization.RoleAssignment;
+
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
@@ -18,11 +24,19 @@ public record Profile(
         @Size(max = 255) String jobTitle,
         @Size(max = 4000) String notes,
         @Email @Size(max = 255) String email,
-        @NotNull Set<Role> roles,
-        @NotNull UUID tenantId) {
+        @NotNull Set<@NotNull Role> roles,
+        @NotNull UUID tenantId) implements RoleAssignment {
 
-    public enum Role {
-        SYSTEM_ADMINISTRATOR
+    public Profile {
+        if (roles != null) roles = Collections.unmodifiableSet(new HashSet<>(roles));
+    }
+
+    public static String loginKey(String username) {
+        return username.toLowerCase(Locale.ROOT);
+    }
+
+    public String loginKey() {
+        return loginKey(username);
     }
 
     @JsonIgnore

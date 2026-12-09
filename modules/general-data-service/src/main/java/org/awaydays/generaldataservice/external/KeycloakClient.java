@@ -1,7 +1,6 @@
 package org.awaydays.generaldataservice.external;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
+import org.awaydays.commons.identity.AccessToken;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,13 +19,6 @@ import java.util.Map;
 
 @FeignClient(name = "keycloak", url = "${setup.keycloak-url}")
 public interface KeycloakClient {
-    record Token(@JsonProperty("access_token") String accessToken) {
-        @Override
-        public String toString() {
-            return "Keycloak token";
-        }
-    }
-
     record Client(String id, String clientId) {}
 
     record Resource(String id, String name) {}
@@ -34,7 +26,7 @@ public interface KeycloakClient {
     @PostMapping(
             value = "/realms/{realm}/protocol/openid-connect/token",
             consumes = "application/x-www-form-urlencoded")
-    Token token(@PathVariable String realm, @RequestBody MultiValueMap<String, String> form);
+    AccessToken token(@PathVariable String realm, @RequestBody MultiValueMap<String, String> form);
 
     @PostMapping("/admin/realms")
     void createRealm(@RequestHeader("Authorization") String bearer, @RequestBody ObjectNode realm);

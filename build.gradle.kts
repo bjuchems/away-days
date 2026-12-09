@@ -1,5 +1,5 @@
+import org.gradle.jvm.tasks.Jar
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
-import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 plugins {
     id("org.springframework.boot") version "4.2.0" apply false
@@ -20,7 +20,7 @@ allprojects {
 
 subprojects {
     group = "org.awaydays"
-    tasks.withType<BootJar>().configureEach {
+    tasks.withType<Jar>().configureEach {
         manifest.attributes("Implementation-Version" to buildVersion.get())
     }
 
@@ -32,8 +32,11 @@ subprojects {
         extensions.configure<JavaPluginExtension> {
             toolchain.languageVersion.set(JavaLanguageVersion.of(25))
         }
+    }
 
+    plugins.withType<SpringBootPlugin> {
         dependencies {
+            add("implementation", project(":away-days-commons"))
             add("implementation", platform(SpringBootPlugin.BOM_COORDINATES))
             add("implementation", platform("org.springframework.cloud:spring-cloud-openfeign-dependencies:5.1.0"))
             add("implementation", "org.springframework.boot:spring-boot-starter-actuator")

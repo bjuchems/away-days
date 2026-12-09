@@ -22,10 +22,10 @@ import java.util.Map;
 @Order(1)
 @RequiredArgsConstructor
 public class OAuthClientsStep implements SetupStep {
-    private final ServiceCredentials credentials;
-    private final KeycloakClient keycloak;
-    private final ObjectMapper mapper;
-    private final SetupProperties settings;
+    private final KeycloakClient keycloakClient;
+    private final ObjectMapper objectMapper;
+    private final ServiceCredentials serviceCredentials;
+    private final SetupProperties setupProperties;
 
     @Override
     public String name() {
@@ -34,7 +34,7 @@ public class OAuthClientsStep implements SetupStep {
 
     @Override
     public void execute() throws IOException {
-        String bearer = credentials.masterBearer();
+        String bearer = serviceCredentials.masterBearer();
         registerClients(bearer);
         configureRealm(bearer);
         configureBrowser(bearer);
@@ -45,34 +45,34 @@ public class OAuthClientsStep implements SetupStep {
     private void registerClients(String bearer) throws IOException {
         ObjectNode realm;
         try (var input = new ClassPathResource("realm.json").getInputStream()) {
-            realm = mapper.readValue(input, ObjectNode.class);
+            realm = objectMapper.readValue(input, ObjectNode.class);
         }
         var clients = realm.required("clients");
         realm.remove("clients");
-        createIfAbsent(() -> keycloak.createRealm(bearer, realm));
+        createIfAbsent(() -> keycloakClient.createRealm(bearer, realm));
         for (var entry : clients) {
             var client = (ObjectNode) entry;
             switch (client.required("clientId").asString()) {
                 case "admin-ui" -> {
-                    client.putArray("redirectUris").add(settings.adminOrigin() + "/*");
-                    client.putArray("webOrigins").add(settings.adminOrigin().toString());
+                    client.putArray("redirectUris").add(setupProperties.adminOrigin() + "/*");
+                    client.putArray("webOrigins").add(setupProperties.adminOrigin().toString());
                 }
-                case "general-data" -> client.put("secret", credentials.setupClientSecret());
+                case "general-data" -> client.put("secret", serviceCredentials.setupClientSecret());
                 case "user-management" ->
-                        client.put("secret", credentials.managementClientSecret());
+                        client.put("secret", serviceCredentials.managementClientSecret());
                 default ->
                         throw new IllegalStateException(
                                 "Unknown application client in realm configuration");
             }
-            createIfAbsent(() -> keycloak.createClient(bearer, client));
+            createIfAbsent(() -> keycloakClient.createClient(bearer, client));
         }
     }
 
     private void configureRealm(String bearer) {
         String policy = "length(10) and maxLength(128)";
-        if (settings.preventPasswordReuse()) policy += " and passwordHistory(1)";
-        if (settings.passwordBlocklistEnabled()) policy += " and passwordBlacklist(blocked-passwords.txt)";
-        keycloak.updateRealm(bearer, Map.of(
+        if (setupProperties.preventPasswordReuse()) policy += " and passwordHistory(1)";
+        if (setupProperties.passwordBlocklistEnabled()) policy += " and passwordBlacklist(blocked-passwords.txt)";
+        keycloakClient.updateRealm(bearer, Map.of(
                 "passwordPolicy", policy,
                 "loginTheme", "away-days",
                 "internationalizationEnabled", true,
@@ -90,31 +90,31 @@ public class OAuthClientsStep implements SetupStep {
 
     private void configureBrowser(String bearer) {
         String browserId = clientId(bearer, "admin-ui");
-        keycloak.updateClient(
+        keycloakClient.updateClient(
                 bearer,
                 browserId,
                 Map.of(
                         "clientId",
                         "admin-ui",
                         "redirectUris",
-                        List.of(settings.adminOrigin() + "/*"),
+                        List.of(setupProperties.adminOrigin() + "/*"),
                         "webOrigins",
-                        List.of(settings.adminOrigin().toString())));
+                        List.of(setupProperties.adminOrigin().toString())));
     }
 
     private void grantUserManagementAccess(String bearer) {
         String id = clientId(bearer, "user-management");
-        String userId = keycloak.serviceAccount(bearer, id).id();
+        String userId = keycloakClient.serviceAccount(bearer, id).id();
         String managementId = clientId(bearer, "realm-management");
-        var role = keycloak.manageUsersRole(bearer, managementId);
-        keycloak.assignRoles(bearer, userId, managementId, List.of(role));
-        for (var scope : keycloak.scopes(bearer)) {
-            if ("kc-admin-api".equals(scope.name())) keycloak.addScope(bearer, id, scope.id());
+        var role = keycloakClient.manageUsersRole(bearer, managementId);
+        keycloakClient.assignRoles(bearer, userId, managementId, List.of(role));
+        for (var scope : keycloakClient.scopes(bearer)) {
+            if ("kc-admin-api".equals(scope.name())) keycloakClient.addScope(bearer, id, scope.id());
         }
     }
 
     private String clientId(String bearer, String name) {
-        return keycloak.clients(bearer, name).stream()
+        return keycloakClient.clients(bearer, name).stream()
                 .filter(client -> name.equals(client.clientId()))
                 .map(KeycloakClient.Client::id)
                 .findFirst()
@@ -122,7 +122,7 @@ public class OAuthClientsStep implements SetupStep {
     }
 
     private void configureUserProfile(String bearer) {
-        var profile = keycloak.profile(bearer);
+        var profile = keycloakClient.profile(bearer);
         var attributes = profile.withArray("attributes");
         boolean hasAccountMarker = false;
         for (var node : attributes) {
@@ -132,10 +132,10 @@ public class OAuthClientsStep implements SetupStep {
                 case "username" -> {
                     attribute.set(
                             "validations",
-                            mapper.valueToTree(Map.of("length", Map.of("min", 1, "max", 255))));
+                            objectMapper.valueToTree(Map.of("length", Map.of("min", 1, "max", 255))));
                     attribute.set(
                             "permissions",
-                            mapper.valueToTree(
+                            objectMapper.valueToTree(
                                     Map.of(
                                             "view",
                                             List.of("admin", "user"),
@@ -152,9 +152,9 @@ public class OAuthClientsStep implements SetupStep {
                     .put("name", "awayDaysAccount")
                     .set(
                             "permissions",
-                            mapper.valueToTree(
+                            objectMapper.valueToTree(
                                     Map.of("view", List.of("admin"), "edit", List.of("admin"))));
         }
-        keycloak.updateProfile(bearer, profile);
+        keycloakClient.updateProfile(bearer, profile);
     }
 }

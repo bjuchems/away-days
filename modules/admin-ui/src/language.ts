@@ -1,6 +1,5 @@
 import { DOCUMENT, computed, effect, inject, Injectable, signal } from '@angular/core';
-
-type Language = 'de' | 'en';
+import { browserLanguage, supportedLanguage, type Language } from 'away-days-ui-commons';
 
 const german = {
   admin: 'Verwaltung',
@@ -15,7 +14,12 @@ const german = {
   notes: 'Notizen',
   access: 'Zugriff',
   tenant: 'Mandant',
-  administrator: 'Systemadministrator',
+  roles: 'Rollen',
+  roleNames: {
+    SYSTEM_ADMINISTRATOR: 'Systemadministrator', TENANT_ADMINISTRATOR: 'Mandantenadministrator',
+    TENANT_LEAVE_MANAGER: 'Urlaubsanträge anderer bearbeiten', TENANT_LEAVE_APPLICANT: 'Urlaub beantragen',
+    TENANT_LEAVE_SELF_MANAGER: 'Eigene Urlaubsanträge genehmigen oder ablehnen',
+  },
   save: 'Speichern',
   changePassword: 'Passwort ändern',
   status: {
@@ -44,7 +48,12 @@ const english: typeof german = {
   notes: 'Notes',
   access: 'Access',
   tenant: 'Tenant',
-  administrator: 'System administrator',
+  roles: 'Roles',
+  roleNames: {
+    SYSTEM_ADMINISTRATOR: 'System administrator', TENANT_ADMINISTRATOR: 'Tenant administrator',
+    TENANT_LEAVE_MANAGER: 'Leave manager', TENANT_LEAVE_APPLICANT: 'Leave applicant',
+    TENANT_LEAVE_SELF_MANAGER: 'Approve or reject own leave',
+  },
   save: 'Save',
   changePassword: 'Change password',
   status: {
@@ -63,25 +72,12 @@ const english: typeof german = {
 export type AccountStatus = keyof typeof german.status;
 const preferenceKey = 'away-days.admin.language';
 
-function supportedLanguage(tag: unknown): Language | undefined {
-  const language = typeof tag === 'string' ? tag.split('-')[0].toLowerCase() : undefined;
-  return language === 'de' || language === 'en' ? language : undefined;
-}
-
 function savedLanguage(): Language | undefined {
   try {
     return supportedLanguage(localStorage.getItem(preferenceKey));
   } catch {
     return undefined;
   }
-}
-
-function browserLanguage(): Language {
-  for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language]) {
-    const language = supportedLanguage(tag);
-    if (language) return language;
-  }
-  return 'de';
 }
 
 @Injectable({ providedIn: 'root' })

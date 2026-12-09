@@ -16,17 +16,17 @@ import java.util.UUID;
 
 @Component
 public class IdentityDirectory {
-    private final KeycloakClient client;
+    private final KeycloakClient keycloakClient;
     private final String secret;
 
     public IdentityDirectory(
-            KeycloakClient client, @Value("${identity_client_secret}") String secret) {
-        this.client = client;
+            KeycloakClient keycloakClient, @Value("${identity_client_secret}") String secret) {
+        this.keycloakClient = keycloakClient;
         this.secret = secret;
     }
 
     public Optional<KeycloakClient.User> find(String username) {
-        return client.find(token(), username).stream().findFirst();
+        return keycloakClient.find(token(), username).stream().findFirst();
     }
 
     public UUID provision(UUID account, String username, String password, boolean temporaryPassword) {
@@ -44,7 +44,7 @@ public class IdentityDirectory {
                         "credentials",
                         List.of(credential));
         try {
-            client.create(bearer, identity);
+            keycloakClient.create(bearer, identity);
         } catch (FeignException.BadRequest rejected) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identity rejected");
         } catch (FeignException.Conflict existing) {
@@ -54,13 +54,13 @@ public class IdentityDirectory {
     }
 
     public void rename(UUID subject, String username) {
-        client.edit(token(), subject, Map.of("username", username));
+        keycloakClient.edit(token(), subject, Map.of("username", username));
     }
 
     public void delete(UUID subject) {
         String bearer = token();
         try {
-            client.delete(bearer, subject);
+            keycloakClient.delete(bearer, subject);
         } catch (FeignException.NotFound alreadyDeleted) {
             return;
         }
@@ -68,7 +68,7 @@ public class IdentityDirectory {
 
     private UUID resolve(String bearer, String username, List<String> marker) {
         var user =
-                client.find(bearer, username).stream()
+                keycloakClient.find(bearer, username).stream()
                         .findFirst()
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_GATEWAY));
         if (user.attributes() == null || !marker.equals(user.attributes().get("awayDaysAccount"))) {
@@ -83,6 +83,6 @@ public class IdentityDirectory {
         form.add("grant_type", "client_credentials");
         form.add("client_id", "user-management");
         form.add("client_secret", secret);
-        return "Bearer " + client.token(form).get("access_token");
+        return keycloakClient.token(form).bearer();
     }
 }
