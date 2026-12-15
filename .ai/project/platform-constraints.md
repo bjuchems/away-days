@@ -36,7 +36,7 @@ The Java service build uses the root Gradle Wrapper. Each service must be builda
 
 Enable virtual threads in every Java service with `spring.threads.virtual.enabled=true`.
 
-Away Days applies the [shared persistence testing rule](../shared/core/testing.md#persistence-tests) to all database integration tests. Use Testcontainers to provide the isolated PostgreSQL instance.
+Away Days applies the [shared persistence testing rule](../shared/core/testing-java-kotlin.md#persistence-tests) to all database integration tests. Use Testcontainers to provide the isolated PostgreSQL instance.
 
 Away Days uses a multi-tier microservice architecture. Services communicate over REST. The default stack for project-owned backend services is Java on an Azul JDK 25 runtime, Project Lombok, and Spring Boot 4.2.0. [Spring Boot system requirements](https://docs.spring.io/spring-boot/system-requirements.html)
 
